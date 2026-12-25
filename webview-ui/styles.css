@@ -1,0 +1,217 @@
+:root {
+  --cm-bg: var(--vscode-editor-background, #1e1e1e);
+  --cm-fg: var(--vscode-editor-foreground, #d4d4d4);
+  --cm-border: var(--vscode-panel-border, #3c3c3c);
+  --cm-surface: var(--vscode-sideBar-background, #252526);
+  --cm-surface-hover: var(--vscode-list-hoverBackground, #2a2d2e);
+  --cm-accent: var(--vscode-focusBorder, #007fd4);
+  --cm-muted: var(--vscode-descriptionForeground, #9da0a6);
+  --cm-btn-bg: var(--vscode-button-secondaryBackground, #3a3d41);
+  --cm-btn-fg: var(--vscode-button-secondaryForeground, #ffffff);
+  --cm-btn-hover: var(--vscode-button-secondaryHoverBackground, #45494e);
+  --cm-shadow: rgba(0, 0, 0, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--cm-bg);
+  color: var(--cm-fg);
+  font-family: var(--vscode-font-family, system-ui, -apple-system, sans-serif);
+  font-size: var(--vscode-font-size, 13px);
+}
+
+.cm-app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.cm-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--cm-surface);
+  border-bottom: 1px solid var(--cm-border);
+  flex-shrink: 0;
+}
+
+.cm-toolbar-title {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.cm-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cm-btn {
+  border: 1px solid var(--cm-border);
+  background: var(--cm-btn-bg);
+  color: var(--cm-btn-fg);
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cm-btn:hover {
+  background: var(--cm-btn-hover);
+}
+
+.cm-canvas-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.cm-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--cm-muted);
+  text-align: center;
+  padding: 24px;
+}
+
+.cm-empty-state h2 {
+  margin: 0 0 8px;
+  color: var(--cm-fg);
+  font-size: 16px;
+}
+
+.cm-node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 220px;
+  height: 42px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--cm-border);
+  background: var(--cm-surface);
+  color: var(--cm-fg);
+  box-shadow: 0 2px 6px var(--cm-shadow);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.cm-node:hover {
+  background: var(--cm-surface-hover);
+  border-color: var(--cm-accent);
+}
+
+.cm-node.is-expanded {
+  border-color: var(--cm-accent);
+}
+
+.cm-node.is-external {
+  opacity: 0.78;
+  border-style: dashed;
+  cursor: default;
+}
+
+.cm-node.is-circular {
+  border-style: dashed;
+  border-color: #d97706;
+}
+
+.cm-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  font-family: var(--vscode-editor-font-family, monospace);
+  flex-shrink: 0;
+}
+
+.badge-dir { background: rgba(234, 179, 8, 0.2); color: #facc15; }
+.badge-file { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+.badge-function { background: rgba(168, 85, 247, 0.22); color: #c084fc; }
+.badge-method { background: rgba(59, 130, 246, 0.22); color: #60a5fa; }
+.badge-constructor { background: rgba(14, 165, 233, 0.22); color: #38bdf8; }
+.badge-class { background: rgba(249, 115, 22, 0.22); color: #fb923c; }
+.badge-struct { background: rgba(234, 88, 12, 0.22); color: #fdba74; }
+.badge-interface { background: rgba(20, 184, 166, 0.22); color: #2dd4bf; }
+.badge-enum { background: rgba(236, 72, 153, 0.22); color: #f472b6; }
+.badge-type { background: rgba(34, 197, 94, 0.22); color: #4ade80; }
+.badge-external { background: rgba(100, 116, 139, 0.25); color: #94a3b8; }
+.badge-circular { background: rgba(217, 119, 6, 0.22); color: #fbbf24; }
+
+.cm-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
+.cm-chevron {
+  font-size: 12px;
+  color: var(--cm-muted);
+  flex-shrink: 0;
+}
+
+.cm-handle {
+  width: 6px;
+  height: 6px;
+  background: var(--cm-border);
+  border: none;
+}
+
+.cm-status-banner {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--cm-surface);
+  border: 1px solid var(--cm-border);
+  color: var(--cm-muted);
+  font-size: 12px;
+  box-shadow: 0 4px 12px var(--cm-shadow);
+  pointer-events: none;
+  max-width: 80%;
+  text-align: center;
+}
+
+.react-flow__controls button {
+  background: var(--cm-surface);
+  border-color: var(--cm-border);
+  color: var(--cm-fg);
+  fill: var(--cm-fg);
+}
+
+.react-flow__controls button:hover {
+  background: var(--cm-surface-hover);
+}
+
+.react-flow__edge-path {
+  stroke: var(--cm-muted);
+  stroke-width: 1.5;
+}

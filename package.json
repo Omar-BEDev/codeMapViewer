@@ -1,0 +1,50 @@
+{
+  "name": "codemap-viewer",
+  "displayName": "CodeMap Viewer",
+  "description": "Explore unfamiliar codebases with progressive disclosure: lazy folder trees, symbols, doc comments, call hierarchy, and dependencies.",
+  "version": "0.1.0",
+  "publisher": "codemap-viewer",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "codemapViewer.open",
+        "title": "CodeMap Viewer: Open Map"
+      }
+    ]
+  },
+  "scripts": {
+    "typecheck:ext": "tsc --noEmit -p tsconfig.json",
+    "typecheck:webview": "tsc --noEmit -p webview-ui/tsconfig.json",
+    "build:ext": "node esbuild.mjs",
+    "build:webview": "vite build --config webview-ui/vite.config.ts",
+    "build": "npm run typecheck:ext && npm run typecheck:webview && npm run build:ext && npm run build:webview",
+    "watch": "node esbuild.mjs --watch",
+    "test": "node esbuild.mjs --tests && node --test out-test/*.test.js"
+  },
+  "dependencies": {
+    "ignore": "^6.0.2"
+  },
+  "devDependencies": {
+    "@dagrejs/dagre": "^1.1.4",
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@types/vscode": "^1.90.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "@xyflow/react": "^12.3.6",
+    "esbuild": "^0.24.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

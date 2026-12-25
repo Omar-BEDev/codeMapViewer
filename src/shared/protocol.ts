@@ -1,0 +1,151 @@
+export type NodeKind =
+  | 'dir'
+  | 'file'
+  | 'function'
+  | 'method'
+  | 'constructor'
+  | 'class'
+  | 'struct'
+  | 'interface'
+  | 'enum'
+  | 'type'
+  | 'external'
+  | 'circular';
+
+export type CallDirection = 'outgoing' | 'incoming';
+
+export interface SymbolLocation {
+  fileId: string;
+  line: number;
+  character: number;
+}
+
+export interface TreeNodeItem {
+  id: string;
+  name: string;
+  kind: NodeKind;
+  parentId: string | null;
+  relativePath: string;
+  expandable: boolean;
+  /** File ID containing the symbol or representing the file itself. */
+  fileId?: string;
+  /** 0-based line and character for jump-to-code. */
+  line?: number;
+  character?: number;
+  /** Short detail/signature for symbols. */
+  detail?: string;
+  /** Extracted doc comment / docstring (truncated). */
+  docComment?: string;
+  /** True when the entry is a symlinked directory treated as a leaf. */
+  isSymlink?: boolean;
+  /** True for external call targets outside workspace or inside package dirs. */
+  isExternal?: boolean;
+  /** Package name for external calls. */
+  packageName?: string;
+  /** True for circular call references. */
+  isCircular?: boolean;
+  /** Edge label when a call crosses into another file. */
+  edgeLabel?: string;
+  /** Canonical key for cycle detection: `${fileId}:${line}:${character}`. */
+  canonicalKey?: string;
+  /** Non-fatal notice shown in tooltip when empty / unavailable. */
+  notice?: string;
+}
+
+export type WebviewMessage =
+  | { type: 'ready' }
+  | { type: 'expandDir'; id: string };
+
+export type HostMessage =
+  | { type: 'init'; roots: TreeNodeItem[]; notice?: string }
+  | { type: 'dirChildren'; parentId: string; children: TreeNodeItem[]; notice?: string }
+  | { type: 'error'; message: string; nodeId?: string };
+
+export interface ParsedNodeId {
+  rootIndex: number;
+  relativePath: string;
+}
+
+const ROOT_INDEX_RE = /^(0|[1-9]\d*)$/;
+
+/**
+ * Checks whether a relative POSIX path is safe (no traversal, no backslashes,
+ * no empty/dot segments, no leading/trailing slash, no null bytes).
+ * An empty string is allowed to represent a workspace root.
+ */
+export function isSafeRelativePosixPath(relPath: string): boolean {
+  if (relPath === '') {
+    return true;
+  }
+  if (relPath.includes('\0') || relPath.includes('\\')) {
+    return false;
+  }
+  if (relPath.startsWith('/') || relPath.endsWith('/')) {
+    return false;
+  }
+  const segments = relPath.split('/');
+  for (const seg of segments) {
+    if (seg === '' || seg === '.' || seg === '..') {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Strictly parses a workspace-scoped node ID of the form `<rootIndex>:<relative/posix/path>`.
+ * Returns `null` if malformed or containing path traversal attempts.
+ */
+export function parseNodeId(id: string): ParsedNodeId | null {
+  if (typeof id !== 'string' || id.length === 0 || id.length > 4096) {
+    return null;
+  }
+  const colonIdx = id.indexOf(':');
+  if (colonIdx <= 0) {
+    return null;
+  }
+  const rootPart = id.slice(0, colonIdx);
+  if (!ROOT_INDEX_RE.test(rootPart)) {
+    return null;
+  }
+  const rootIndex = Number(rootPart);
+  if (!Number.isSafeInteger(rootIndex) || rootIndex < 0) {
+    return null;
+  }
+  const relativePath = id.slice(colonIdx + 1);
+  if (!isSafeRelativePosixPath(relativePath)) {
+    return null;
+  }
+  return { rootIndex, relativePath };
+}
+
+export function formatNodeId(rootIndex: number, relativePath: string): string {
+  if (!Number.isSafeInteger(rootIndex) || rootIndex < 0) {
+    throw new Error(`Invalid rootIndex: ${rootIndex}`);
+  }
+  if (!isSafeRelativePosixPath(relativePath)) {
+    throw new Error(`Unsafe relative path: ${relativePath}`);
+  }
+  return `${rootIndex}:${relativePath}`;
+}
+
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Runtime validator for every incoming message from the webview.
+ */
+export function isWebviewMessage(value: unknown): value is WebviewMessage {
+  if (!isPlainObject(value) || typeof value.type !== 'string') {
+    return false;
+  }
+  switch (value.type) {
+    case 'ready':
+      return true;
+    case 'expandDir':
+      return typeof value.id === 'string' && parseNodeId(value.id) !== null;
+    default:
+      return false;
+  }
+}
