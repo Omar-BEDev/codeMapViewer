@@ -56,12 +56,28 @@ export type WebviewMessage =
   | { type: 'ready' }
   | { type: 'expandDir'; id: string }
   | { type: 'expandFile'; id: string }
+  | {
+      type: 'expandCall';
+      id: string;
+      fileId: string;
+      line: number;
+      character: number;
+      direction: CallDirection;
+      ancestorKeys: string[];
+    }
   | { type: 'openTarget'; fileId: string; line?: number; character?: number };
 
 export type HostMessage =
   | { type: 'init'; roots: TreeNodeItem[]; notice?: string }
   | { type: 'dirChildren'; parentId: string; children: TreeNodeItem[]; notice?: string }
   | { type: 'fileSymbols'; parentId: string; children: TreeNodeItem[]; notice?: string }
+  | {
+      type: 'callChildren';
+      parentId: string;
+      direction: CallDirection;
+      children: TreeNodeItem[];
+      notice?: string;
+    }
   | { type: 'error'; message: string; nodeId?: string };
 
 export interface ParsedNodeId {
@@ -149,6 +165,24 @@ export function isWebviewMessage(value: unknown): value is WebviewMessage {
     case 'expandDir':
     case 'expandFile':
       return typeof value.id === 'string' && parseNodeId(value.id) !== null;
+    case 'expandCall': {
+      if (typeof value.id !== 'string' || value.id.length === 0 || value.id.length > 4096) {
+        return false;
+      }
+      if (typeof value.fileId !== 'string' || parseNodeId(value.fileId) === null) {
+        return false;
+      }
+      const validLine =
+        typeof value.line === 'number' && Number.isInteger(value.line) && value.line >= 0;
+      const validChar =
+        typeof value.character === 'number' && Number.isInteger(value.character) && value.character >= 0;
+      const validDir = value.direction === 'outgoing' || value.direction === 'incoming';
+      const validAncestors =
+        Array.isArray(value.ancestorKeys) &&
+        value.ancestorKeys.length <= 200 &&
+        value.ancestorKeys.every((k) => typeof k === 'string' && k.length <= 4096);
+      return validLine && validChar && validDir && validAncestors;
+    }
     case 'openTarget': {
       if (typeof value.fileId !== 'string' || parseNodeId(value.fileId) === null) {
         return false;

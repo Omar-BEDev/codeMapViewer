@@ -7,6 +7,7 @@ import {
 } from './shared/protocol';
 import { WorkspaceScanner } from './services/workspaceScanner';
 import { SymbolService } from './services/symbolService';
+import { CallService } from './services/callService';
 
 const VIEW_TYPE = 'codemapViewer';
 const COMMAND_OPEN = 'codemapViewer.open';
@@ -18,6 +19,7 @@ class CodeMapViewerPanel {
   private readonly extensionUri: vscode.Uri;
   private readonly scanner = new WorkspaceScanner();
   private readonly symbolService = new SymbolService(this.scanner);
+  private readonly callService = new CallService(this.scanner);
   private readonly disposables: vscode.Disposable[] = [];
 
   static createOrShow(extensionUri: vscode.Uri): void {
@@ -95,6 +97,24 @@ class CodeMapViewerPanel {
           await this.post({
             type: 'fileSymbols',
             parentId: msg.id,
+            children: result.children,
+            notice: result.notice,
+          });
+          break;
+        }
+        case 'expandCall': {
+          const result = await this.callService.expandCalls(
+            msg.id,
+            msg.fileId,
+            msg.line,
+            msg.character,
+            msg.direction,
+            msg.ancestorKeys,
+          );
+          await this.post({
+            type: 'callChildren',
+            parentId: msg.id,
+            direction: msg.direction,
             children: result.children,
             notice: result.notice,
           });

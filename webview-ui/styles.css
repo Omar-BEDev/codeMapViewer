@@ -74,6 +74,37 @@ body,
   background: var(--cm-btn-hover);
 }
 
+.cm-segmented {
+  display: inline-flex;
+  border: 1px solid var(--cm-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.cm-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--cm-muted);
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cm-seg-btn + .cm-seg-btn {
+  border-left: 1px solid var(--cm-border);
+}
+
+.cm-seg-btn:hover {
+  background: var(--cm-surface-hover);
+  color: var(--cm-fg);
+}
+
+.cm-seg-btn.is-active {
+  background: var(--cm-accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+
 .cm-canvas-wrap {
   position: relative;
   flex: 1;

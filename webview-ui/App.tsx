@@ -8,7 +8,12 @@ import {
   type Edge,
   type NodeMouseHandler,
 } from '@xyflow/react';
-import type { HostMessage, TreeNodeItem, WebviewMessage } from '../src/shared/protocol';
+import type {
+  CallDirection,
+  HostMessage,
+  TreeNodeItem,
+  WebviewMessage,
+} from '../src/shared/protocol';
 import { layoutTreeLeftToRight } from './layout';
 import { getKindBadge, TreeNode, type CodeMapFlowNode } from './TreeNode';
 
@@ -107,17 +112,25 @@ function NodeTooltip({ hover }: { hover: HoverState }) {
   );
 }
 
+function isCallableKind(kind: TreeNodeItem['kind']): boolean {
+  return kind === 'function' || kind === 'method' || kind === 'constructor';
+}
+
 function CodeMapCanvas() {
   const reactFlow = useReactFlow();
   const [nodesById, setNodesById] = useState<Map<string, TreeNodeItem>>(() => new Map());
   const [childrenByParent, setChildrenByParent] = useState<Map<string, string[]>>(() => new Map());
+  const [callChildrenByKey, setCallChildrenByKey] = useState<Map<string, string[]>>(() => new Map());
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [loadingIds, setLoadingIds] = useState<Set<string>>(() => new Set());
+  const [direction, setDirection] = useState<CallDirection>('outgoing');
   const [emptyNotice, setEmptyNotice] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [hover, setHover] = useState<HoverState | null>(null);
 
   const anchorRef = useRef<ViewportAnchor | null>(null);
+  const directionRef = useRef<CallDirection>(direction);
+  directionRef.current = direction;
 
   const post = useCallback((msg: WebviewMessage) => {
     vscodeApi?.postMessage(msg);
@@ -138,6 +151,7 @@ function CodeMapCanvas() {
           }
           setNodesById(map);
           setChildrenByParent(new Map());
+          setCallChildrenByKey(new Map());
           setExpandedIds(new Set());
           setLoadingIds(new Set());
           setEmptyNotice(msg.roots.length === 0 ? msg.notice ?? 'No workspace folder is open.' : null);
@@ -209,6 +223,38 @@ function CodeMapCanvas() {
           setStatusMessage(msg.notice ?? null);
           break;
         }
+        case 'callChildren': {
+          setLoadingIds((prev) => {
+            const next = new Set(prev);
+            next.delete(msg.parentId);
+            return next;
+          });
+          setNodesById((prev) => {
+            const next = new Map(prev);
+            const parent = next.get(msg.parentId);
+            if (parent) {
+              next.set(msg.parentId, { ...parent, notice: msg.notice });
+            }
+            for (const child of msg.children) {
+              next.set(child.id, child);
+            }
+            return next;
+          });
+          const key = `${msg.parentId}::${msg.direction}`;
+          setCallChildrenByKey((prev) => {
+            const next = new Map(prev);
+            next.set(
+              key,
+              msg.children.map((c) => c.id),
+            );
+            return next;
+          });
+          if (msg.direction === directionRef.current) {
+            setExpandedIds((prev) => new Set(prev).add(msg.parentId));
+          }
+          setStatusMessage(msg.notice ?? null);
+          break;
+        }
         case 'error': {
           if (msg.nodeId) {
             setLoadingIds((prev) => {
@@ -246,7 +292,10 @@ function CodeMapCanvas() {
       if (!expandedIds.has(item.id)) {
         return;
       }
-      const childIds = childrenByParent.get(item.id) ?? [];
+      const childIds = isCallableKind(item.kind)
+        ? callChildrenByKey.get(`${item.id}::${direction}`) ?? childrenByParent.get(item.id) ?? []
+        : childrenByParent.get(item.id) ?? [];
+
       for (const childId of childIds) {
         const child = nodesById.get(childId);
         if (!child) {
@@ -257,6 +306,15 @@ function CodeMapCanvas() {
           source: item.id,
           target: child.id,
           type: 'smoothstep',
+          label: child.edgeLabel,
+          labelStyle: child.edgeLabel
+            ? { fontSize: 10, fill: 'var(--cm-fg)', fontWeight: 500 }
+            : undefined,
+          labelBgStyle: child.edgeLabel
+            ? { fill: 'var(--cm-surface)', fillOpacity: 0.92 }
+            : undefined,
+          labelBgPadding: child.edgeLabel ? [4, 2] : undefined,
+          labelBgBorderRadius: 3,
         });
         walk(child);
       }
@@ -282,7 +340,7 @@ function CodeMapCanvas() {
 
     const laidOut = layoutTreeLeftToRight(rawNodes, edges);
     return { flowNodes: laidOut.nodes, flowEdges: laidOut.edges };
-  }, [nodesById, childrenByParent, expandedIds, loadingIds]);
+  }, [nodesById, childrenByParent, callChildrenByKey, direction, expandedIds, loadingIds]);
 
   // Anchor the clicked node at its previous screen position after layout shifts on expand/collapse.
   useLayoutEffect(() => {
@@ -347,6 +405,39 @@ function CodeMapCanvas() {
         return;
       }
 
+      if (isCallableKind(item.kind)) {
+        const cacheKey = `${item.id}::${direction}`;
+        if (callChildrenByKey.has(cacheKey)) {
+          setExpandedIds((prev) => new Set(prev).add(item.id));
+          return;
+        }
+        if (item.fileId && item.line !== undefined && item.character !== undefined) {
+          // Walk parentId chain to collect canonical keys for cycle detection.
+          const ancestorKeys: string[] = [];
+          let cur: TreeNodeItem | undefined = item;
+          const seen = new Set<string>();
+          while (cur && !seen.has(cur.id)) {
+            seen.add(cur.id);
+            if (cur.canonicalKey) {
+              ancestorKeys.push(cur.canonicalKey);
+            }
+            cur = cur.parentId ? nodesById.get(cur.parentId) : undefined;
+          }
+
+          setLoadingIds((prev) => new Set(prev).add(item.id));
+          post({
+            type: 'expandCall',
+            id: item.id,
+            fileId: item.fileId,
+            line: item.line,
+            character: item.character,
+            direction,
+            ancestorKeys,
+          });
+        }
+        return;
+      }
+
       if (childrenByParent.has(item.id)) {
         setExpandedIds((prev) => new Set(prev).add(item.id));
         return;
@@ -360,7 +451,7 @@ function CodeMapCanvas() {
         post({ type: 'expandFile', id: item.id });
       }
     },
-    [expandedIds, childrenByParent, post, reactFlow],
+    [expandedIds, childrenByParent, callChildrenByKey, direction, nodesById, post, reactFlow],
   );
 
   const onNodeDoubleClick: NodeMouseHandler<CodeMapFlowNode> = useCallback(
@@ -395,8 +486,30 @@ function CodeMapCanvas() {
     setHover(null);
   }, []);
 
+  const handleDirectionChange = useCallback((nextDir: CallDirection) => {
+    setDirection((prev) => {
+      if (prev === nextDir) {
+        return prev;
+      }
+      // Collapse expanded call branches cleanly so stale direction edges don't linger.
+      setExpandedIds((curExpanded) => {
+        const next = new Set<string>();
+        for (const id of curExpanded) {
+          const item = nodesById.get(id);
+          if (item && !isCallableKind(item.kind)) {
+            next.add(id);
+          }
+        }
+        return next;
+      });
+      setStatusMessage(`Call hierarchy direction: ${nextDir === 'outgoing' ? 'Outgoing' : 'Incoming'}`);
+      return nextDir;
+    });
+  }, [nodesById]);
+
   const handleReset = useCallback(() => {
     setExpandedIds(new Set());
+    setCallChildrenByKey(new Map());
     setHover(null);
     anchorRef.current = null;
     requestAnimationFrame(() => {
@@ -413,6 +526,24 @@ function CodeMapCanvas() {
       <header className="cm-toolbar">
         <div className="cm-toolbar-title">CodeMap Viewer</div>
         <div className="cm-toolbar-actions">
+          <div className="cm-segmented" role="group" aria-label="Call hierarchy direction">
+            <button
+              type="button"
+              className={`cm-seg-btn ${direction === 'outgoing' ? 'is-active' : ''}`}
+              aria-pressed={direction === 'outgoing'}
+              onClick={() => handleDirectionChange('outgoing')}
+            >
+              Outgoing
+            </button>
+            <button
+              type="button"
+              className={`cm-seg-btn ${direction === 'incoming' ? 'is-active' : ''}`}
+              aria-pressed={direction === 'incoming'}
+              onClick={() => handleDirectionChange('incoming')}
+            >
+              Incoming
+            </button>
+          </div>
           <button type="button" className="cm-btn" onClick={handleFitView}>
             Fit View
           </button>
