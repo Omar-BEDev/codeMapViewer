@@ -54,11 +54,14 @@ export interface TreeNodeItem {
 
 export type WebviewMessage =
   | { type: 'ready' }
-  | { type: 'expandDir'; id: string };
+  | { type: 'expandDir'; id: string }
+  | { type: 'expandFile'; id: string }
+  | { type: 'openTarget'; fileId: string; line?: number; character?: number };
 
 export type HostMessage =
   | { type: 'init'; roots: TreeNodeItem[]; notice?: string }
   | { type: 'dirChildren'; parentId: string; children: TreeNodeItem[]; notice?: string }
+  | { type: 'fileSymbols'; parentId: string; children: TreeNodeItem[]; notice?: string }
   | { type: 'error'; message: string; nodeId?: string };
 
 export interface ParsedNodeId {
@@ -144,7 +147,20 @@ export function isWebviewMessage(value: unknown): value is WebviewMessage {
     case 'ready':
       return true;
     case 'expandDir':
+    case 'expandFile':
       return typeof value.id === 'string' && parseNodeId(value.id) !== null;
+    case 'openTarget': {
+      if (typeof value.fileId !== 'string' || parseNodeId(value.fileId) === null) {
+        return false;
+      }
+      const validLine =
+        value.line === undefined ||
+        (typeof value.line === 'number' && Number.isInteger(value.line) && value.line >= 0);
+      const validChar =
+        value.character === undefined ||
+        (typeof value.character === 'number' && Number.isInteger(value.character) && value.character >= 0);
+      return validLine && validChar;
+    }
     default:
       return false;
   }

@@ -200,6 +200,77 @@ body,
   text-align: center;
 }
 
+.cm-tooltip {
+  position: fixed;
+  z-index: 1000;
+  width: 340px;
+  max-width: calc(100vw - 16px);
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--vscode-editorHoverWidget-background, var(--cm-surface));
+  color: var(--vscode-editorHoverWidget-foreground, var(--cm-fg));
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--cm-border));
+  box-shadow: 0 8px 24px var(--cm-shadow);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.cm-tooltip-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cm-tooltip-title {
+  font-weight: 600;
+  font-family: var(--vscode-editor-font-family, monospace);
+  word-break: break-word;
+}
+
+.cm-tooltip-detail {
+  color: var(--cm-muted);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11px;
+  word-break: break-word;
+}
+
+.cm-tooltip-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--cm-muted);
+  font-size: 11px;
+}
+
+.cm-tooltip-doc {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--cm-bg);
+  border: 1px solid var(--cm-border);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 180px;
+  overflow: hidden;
+}
+
+.cm-tooltip-notice {
+  color: #f59e0b;
+  font-size: 11px;
+}
+
+.cm-tooltip-hint {
+  color: var(--cm-muted);
+  font-size: 10.5px;
+  font-style: italic;
+}
+
 .react-flow__controls button {
   background: var(--cm-surface);
   border-color: var(--cm-border);

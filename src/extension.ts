@@ -6,6 +6,7 @@ import {
   type WebviewMessage,
 } from './shared/protocol';
 import { WorkspaceScanner } from './services/workspaceScanner';
+import { SymbolService } from './services/symbolService';
 
 const VIEW_TYPE = 'codemapViewer';
 const COMMAND_OPEN = 'codemapViewer.open';
@@ -16,6 +17,7 @@ class CodeMapViewerPanel {
   private readonly panel: vscode.WebviewPanel;
   private readonly extensionUri: vscode.Uri;
   private readonly scanner = new WorkspaceScanner();
+  private readonly symbolService = new SymbolService(this.scanner);
   private readonly disposables: vscode.Disposable[] = [];
 
   static createOrShow(extensionUri: vscode.Uri): void {
@@ -88,10 +90,29 @@ class CodeMapViewerPanel {
           });
           break;
         }
+        case 'expandFile': {
+          const result = await this.symbolService.getSymbolsForFile(msg.id);
+          await this.post({
+            type: 'fileSymbols',
+            parentId: msg.id,
+            children: result.children,
+            notice: result.notice,
+          });
+          break;
+        }
+        case 'openTarget': {
+          await this.symbolService.openFileAtPosition(
+            msg.fileId,
+            this.panel.viewColumn,
+            msg.line,
+            msg.character,
+          );
+          break;
+        }
       }
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
-      const nodeId = 'id' in msg ? msg.id : undefined;
+      const nodeId = 'id' in msg ? msg.id : 'fileId' in msg ? msg.fileId : undefined;
       await this.post({ type: 'error', message: detail, nodeId });
     }
   }
