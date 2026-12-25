@@ -10,11 +10,15 @@ import {
 } from '@xyflow/react';
 import type {
   CallDirection,
+  DependencyEcosystem,
+  DependencyEntry,
+  DependencyUsage,
   HostMessage,
   TreeNodeItem,
   WebviewMessage,
 } from '../src/shared/protocol';
 import { layoutTreeLeftToRight } from './layout';
+import { PackagesDrawer } from './PackagesDrawer';
 import { getKindBadge, TreeNode, type CodeMapFlowNode } from './TreeNode';
 
 interface VsCodeApi {
@@ -127,6 +131,14 @@ function CodeMapCanvas() {
   const [emptyNotice, setEmptyNotice] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [hover, setHover] = useState<HoverState | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [depsLoaded, setDepsLoaded] = useState(false);
+  const [depsLoading, setDepsLoading] = useState(false);
+  const [depEntries, setDepEntries] = useState<DependencyEntry[]>([]);
+  const [depNotice, setDepNotice] = useState<string | null>(null);
+  const [usagesByName, setUsagesByName] = useState<
+    Record<string, { loading: boolean; usages: DependencyUsage[]; notice?: string }>
+  >({});
 
   const anchorRef = useRef<ViewportAnchor | null>(null);
   const directionRef = useRef<CallDirection>(direction);
@@ -253,6 +265,24 @@ function CodeMapCanvas() {
             setExpandedIds((prev) => new Set(prev).add(msg.parentId));
           }
           setStatusMessage(msg.notice ?? null);
+          break;
+        }
+        case 'dependencies': {
+          setDepsLoading(false);
+          setDepsLoaded(true);
+          setDepEntries(msg.entries);
+          setDepNotice(msg.notice ?? null);
+          break;
+        }
+        case 'dependencyUsages': {
+          setUsagesByName((prev) => ({
+            ...prev,
+            [msg.name]: {
+              loading: false,
+              usages: msg.usages,
+              notice: msg.notice,
+            },
+          }));
           break;
         }
         case 'error': {
@@ -521,6 +551,46 @@ function CodeMapCanvas() {
     void reactFlow.fitView({ padding: 0.2, duration: 200 });
   }, [reactFlow]);
 
+  const handleToggleDrawer = useCallback(() => {
+    setDrawerOpen((prev) => {
+      const next = !prev;
+      if (next && !depsLoaded && !depsLoading) {
+        setDepsLoading(true);
+        post({ type: 'loadDependencies' });
+      }
+      return next;
+    });
+  }, [depsLoaded, depsLoading, post]);
+
+  const handleRefreshDeps = useCallback(() => {
+    setDepsLoading(true);
+    setUsagesByName({});
+    post({ type: 'loadDependencies' });
+  }, [post]);
+
+  const handleFindUsages = useCallback(
+    (name: string, ecosystem: DependencyEcosystem) => {
+      setUsagesByName((prev) => ({
+        ...prev,
+        [name]: { loading: true, usages: [] },
+      }));
+      post({ type: 'findDependencyUsages', name, ecosystem });
+    },
+    [post],
+  );
+
+  const handleOpenUsage = useCallback(
+    (usage: DependencyUsage) => {
+      post({
+        type: 'openTarget',
+        fileId: usage.fileId,
+        line: usage.line,
+        character: 0,
+      });
+    },
+    [post],
+  );
+
   return (
     <div className="cm-app">
       <header className="cm-toolbar">
@@ -544,6 +614,14 @@ function CodeMapCanvas() {
               Incoming
             </button>
           </div>
+          <button
+            type="button"
+            className={`cm-btn ${drawerOpen ? 'is-active' : ''}`}
+            aria-pressed={drawerOpen}
+            onClick={handleToggleDrawer}
+          >
+            Packages{depsLoaded ? ` (${depEntries.length})` : ''}
+          </button>
           <button type="button" className="cm-btn" onClick={handleFitView}>
             Fit View
           </button>
@@ -553,44 +631,58 @@ function CodeMapCanvas() {
         </div>
       </header>
 
-      <main className="cm-canvas-wrap">
-        {emptyNotice ? (
-          <div className="cm-empty-state">
-            <h2>No workspace open</h2>
-            <p>{emptyNotice}</p>
-          </div>
-        ) : (
-          <ReactFlow
-            nodes={flowNodes}
-            edges={flowEdges}
-            nodeTypes={nodeTypes}
-            onNodeClick={onNodeClick}
-            onNodeDoubleClick={onNodeDoubleClick}
-            onNodeMouseEnter={onNodeMouseEnter}
-            onNodeMouseMove={onNodeMouseMove}
-            onNodeMouseLeave={onNodeMouseLeave}
-            onPaneClick={() => setHover(null)}
-            fitView
-            fitViewOptions={{ padding: 0.25 }}
-            minZoom={0.2}
-            maxZoom={2}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            proOptions={{ hideAttribution: true }}
-          >
-            <Background gap={24} size={1} />
-            <Controls showInteractive={false} />
-          </ReactFlow>
-        )}
+      <div className="cm-workspace">
+        <main className="cm-canvas-wrap">
+          {emptyNotice ? (
+            <div className="cm-empty-state">
+              <h2>No workspace open</h2>
+              <p>{emptyNotice}</p>
+            </div>
+          ) : (
+            <ReactFlow
+              nodes={flowNodes}
+              edges={flowEdges}
+              nodeTypes={nodeTypes}
+              onNodeClick={onNodeClick}
+              onNodeDoubleClick={onNodeDoubleClick}
+              onNodeMouseEnter={onNodeMouseEnter}
+              onNodeMouseMove={onNodeMouseMove}
+              onNodeMouseLeave={onNodeMouseLeave}
+              onPaneClick={() => setHover(null)}
+              fitView
+              fitViewOptions={{ padding: 0.25 }}
+              minZoom={0.2}
+              maxZoom={2}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              proOptions={{ hideAttribution: true }}
+            >
+              <Background gap={24} size={1} />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          )}
 
-        {hover && <NodeTooltip hover={hover} />}
+          {hover && <NodeTooltip hover={hover} />}
 
-        {statusMessage && (
-          <div className="cm-status-banner" role="status">
-            {statusMessage}
-          </div>
-        )}
-      </main>
+          {statusMessage && (
+            <div className="cm-status-banner" role="status">
+              {statusMessage}
+            </div>
+          )}
+        </main>
+
+        <PackagesDrawer
+          open={drawerOpen}
+          loading={depsLoading}
+          entries={depEntries}
+          notice={depNotice}
+          usagesByName={usagesByName}
+          onClose={() => setDrawerOpen(false)}
+          onRefresh={handleRefreshDeps}
+          onFindUsages={handleFindUsages}
+          onOpenUsage={handleOpenUsage}
+        />
+      </div>
     </div>
   );
 }

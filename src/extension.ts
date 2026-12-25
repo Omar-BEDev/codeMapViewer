@@ -8,6 +8,7 @@ import {
 import { WorkspaceScanner } from './services/workspaceScanner';
 import { SymbolService } from './services/symbolService';
 import { CallService } from './services/callService';
+import { DependencyService } from './services/dependencyService';
 
 const VIEW_TYPE = 'codemapViewer';
 const COMMAND_OPEN = 'codemapViewer.open';
@@ -20,6 +21,7 @@ class CodeMapViewerPanel {
   private readonly scanner = new WorkspaceScanner();
   private readonly symbolService = new SymbolService(this.scanner);
   private readonly callService = new CallService(this.scanner);
+  private readonly dependencyService = new DependencyService(this.scanner);
   private readonly disposables: vscode.Disposable[] = [];
 
   static createOrShow(extensionUri: vscode.Uri): void {
@@ -127,6 +129,25 @@ class CodeMapViewerPanel {
             msg.line,
             msg.character,
           );
+          break;
+        }
+        case 'loadDependencies': {
+          const result = await this.dependencyService.loadDependencies();
+          await this.post({
+            type: 'dependencies',
+            entries: result.entries,
+            notice: result.notice,
+          });
+          break;
+        }
+        case 'findDependencyUsages': {
+          const result = await this.dependencyService.findUsages(msg.name, msg.ecosystem);
+          await this.post({
+            type: 'dependencyUsages',
+            name: msg.name,
+            usages: result.usages,
+            notice: result.notice,
+          });
           break;
         }
       }

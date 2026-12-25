@@ -5,11 +5,16 @@
   --cm-surface: var(--vscode-sideBar-background, #252526);
   --cm-surface-hover: var(--vscode-list-hoverBackground, #2a2d2e);
   --cm-accent: var(--vscode-focusBorder, #007fd4);
+  --cm-accent-fg: var(--vscode-button-foreground, #ffffff);
   --cm-muted: var(--vscode-descriptionForeground, #9da0a6);
+  --cm-warn: var(--vscode-editorWarning-foreground, #d97706);
   --cm-btn-bg: var(--vscode-button-secondaryBackground, #3a3d41);
   --cm-btn-fg: var(--vscode-button-secondaryForeground, #ffffff);
   --cm-btn-hover: var(--vscode-button-secondaryHoverBackground, #45494e);
-  --cm-shadow: rgba(0, 0, 0, 0.35);
+  --cm-input-bg: var(--vscode-input-background, #3c3c3c);
+  --cm-input-fg: var(--vscode-input-foreground, #cccccc);
+  --cm-input-border: var(--vscode-input-border, var(--cm-border));
+  --cm-shadow: var(--vscode-widget-shadow, rgba(0, 0, 0, 0.35));
 }
 
 * {
@@ -72,6 +77,29 @@ body,
 
 .cm-btn:hover {
   background: var(--cm-btn-hover);
+}
+
+.cm-btn.is-active {
+  background: var(--cm-accent);
+  color: var(--cm-accent-fg);
+  border-color: var(--cm-accent);
+}
+
+.cm-btn-sm {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+.cm-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.cm-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .cm-segmented {
@@ -162,7 +190,7 @@ body,
 
 .cm-node.is-circular {
   border-style: dashed;
-  border-color: #d97706;
+  border-color: var(--cm-warn);
 }
 
 .cm-badge {
@@ -292,7 +320,7 @@ body,
 }
 
 .cm-tooltip-notice {
-  color: #f59e0b;
+  color: var(--cm-warn);
   font-size: 11px;
 }
 
@@ -300,6 +328,220 @@ body,
   color: var(--cm-muted);
   font-size: 10.5px;
   font-style: italic;
+}
+
+.cm-drawer {
+  width: 340px;
+  max-width: 45vw;
+  display: flex;
+  flex-direction: column;
+  background: var(--cm-surface);
+  border-left: 1px solid var(--cm-border);
+  flex-shrink: 0;
+  min-height: 0;
+}
+
+.cm-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--cm-border);
+}
+
+.cm-drawer-title {
+  font-weight: 600;
+  font-size: 12.5px;
+}
+
+.cm-drawer-header-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.cm-drawer-search {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--cm-border);
+}
+
+.cm-search-input {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--cm-input-border);
+  background: var(--cm-input-bg);
+  color: var(--cm-input-fg);
+  font-size: 12px;
+  outline: none;
+}
+
+.cm-search-input:focus {
+  border-color: var(--cm-accent);
+}
+
+.cm-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+
+.cm-drawer-empty {
+  padding: 20px 14px;
+  color: var(--cm-muted);
+  text-align: center;
+  font-size: 12px;
+}
+
+.cm-manifest-group {
+  margin-bottom: 12px;
+}
+
+.cm-manifest-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: var(--cm-muted);
+  font-weight: 600;
+}
+
+.cm-manifest-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm-manifest-count {
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+
+.cm-eco-badge {
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.eco-npm { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+.eco-go { background: rgba(14, 165, 233, 0.18); color: #38bdf8; }
+.eco-python { background: rgba(234, 179, 8, 0.18); color: #facc15; }
+
+.cm-dep-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cm-dep-item {
+  border-bottom: 1px solid rgba(128, 128, 128, 0.12);
+}
+
+.cm-dep-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: var(--cm-fg);
+  text-align: left;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.cm-dep-row:hover,
+.cm-dep-row.is-open {
+  background: var(--cm-surface-hover);
+}
+
+.cm-dep-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+
+.cm-dep-version {
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cm-muted);
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 11px;
+}
+
+.cm-scope-badge {
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 9.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.scope-prod { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+.scope-dev { background: rgba(168, 85, 247, 0.18); color: #c084fc; }
+.scope-peer { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
+.scope-indirect { background: rgba(148, 163, 184, 0.2); color: #94a3b8; }
+
+.cm-usage-box {
+  padding: 4px 12px 8px 20px;
+  background: var(--cm-bg);
+}
+
+.cm-usage-meta {
+  font-size: 11px;
+  color: var(--cm-muted);
+}
+
+.cm-usage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cm-usage-btn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--cm-fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cm-usage-btn:hover {
+  background: var(--cm-surface-hover);
+}
+
+.cm-usage-file {
+  font-size: 10.5px;
+  color: var(--cm-accent);
+  font-family: var(--vscode-editor-font-family, monospace);
+}
+
+.cm-usage-preview {
+  font-size: 10.5px;
+  color: var(--cm-muted);
+  font-family: var(--vscode-editor-font-family, monospace);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .react-flow__controls button {

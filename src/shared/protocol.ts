@@ -14,6 +14,24 @@ export type NodeKind =
 
 export type CallDirection = 'outgoing' | 'incoming';
 
+export type DependencyScope = 'prod' | 'dev' | 'peer' | 'indirect';
+export type DependencyEcosystem = 'npm' | 'go' | 'python';
+
+export interface DependencyEntry {
+  name: string;
+  version: string;
+  scope: DependencyScope;
+  manifestPath: string;
+  ecosystem: DependencyEcosystem;
+}
+
+export interface DependencyUsage {
+  fileId: string;
+  relativePath: string;
+  line: number;
+  preview: string;
+}
+
 export interface SymbolLocation {
   fileId: string;
   line: number;
@@ -65,7 +83,9 @@ export type WebviewMessage =
       direction: CallDirection;
       ancestorKeys: string[];
     }
-  | { type: 'openTarget'; fileId: string; line?: number; character?: number };
+  | { type: 'openTarget'; fileId: string; line?: number; character?: number }
+  | { type: 'loadDependencies' }
+  | { type: 'findDependencyUsages'; name: string; ecosystem: DependencyEcosystem };
 
 export type HostMessage =
   | { type: 'init'; roots: TreeNodeItem[]; notice?: string }
@@ -78,6 +98,8 @@ export type HostMessage =
       children: TreeNodeItem[];
       notice?: string;
     }
+  | { type: 'dependencies'; entries: DependencyEntry[]; notice?: string }
+  | { type: 'dependencyUsages'; name: string; usages: DependencyUsage[]; notice?: string }
   | { type: 'error'; message: string; nodeId?: string };
 
 export interface ParsedNodeId {
@@ -195,6 +217,15 @@ export function isWebviewMessage(value: unknown): value is WebviewMessage {
         (typeof value.character === 'number' && Number.isInteger(value.character) && value.character >= 0);
       return validLine && validChar;
     }
+    case 'loadDependencies':
+      return true;
+    case 'findDependencyUsages':
+      return (
+        typeof value.name === 'string' &&
+        value.name.trim().length > 0 &&
+        value.name.length <= 256 &&
+        (value.ecosystem === 'npm' || value.ecosystem === 'go' || value.ecosystem === 'python')
+      );
     default:
       return false;
   }
